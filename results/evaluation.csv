@@ -1,0 +1,11 @@
+attack,trial,detected,delay_seconds,rate,unit
+portscan,1,True,0.1855626106262207,464.52150222054865,packets/s sent
+portscan,2,True,0.0,720.4954120560574,packets/s sent
+portscan,3,True,0.0,735.3955489059285,packets/s sent
+portscan,4,True,0.0,667.0189351370836,packets/s sent
+portscan,5,True,0.032538414001464844,551.5651971893342,packets/s sent
+synflood,1,True,0.0,632.207142111568,packets/s sent
+synflood,2,True,0.0,608.1548318995704,packets/s sent
+synflood,3,True,0.0,1084.4306666864886,packets/s sent
+synflood,4,True,0.04758572578430176,859.2979118873733,packets/s sent
+synflood,5,True,0.0,1201.445697888671,packets/s sent

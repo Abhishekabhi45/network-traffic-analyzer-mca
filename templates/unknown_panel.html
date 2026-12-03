@@ -1,0 +1,29 @@
+<section id="unknown-panel">
+  <h2>Why is some traffic "Unidentified"?</h2>
+  <div id="unk-hint" class="note"></div>
+  <table>
+    <thead><tr><th>Address</th><th>Server name (reverse lookup)</th><th>Data</th></tr></thead>
+    <tbody id="unk"></tbody>
+  </table>
+  <div class="note">A reverse lookup only shows the server's own name, which is often a cloud or CDN name, so treat it as a hint. Rows ending in "(guess)" in the Websites table come from these lookups.</div>
+</section>
+<script>
+async function unkRefresh() {
+  let sites = [], list = [];
+  try {
+    sites = await (await fetch('/api/sites')).json();
+    list = await (await fetch('/api/unidentified')).json();
+  } catch (e) { return; }
+  const all = sites.reduce((a, s) => a + s.down + s.up, 0);
+  const u = sites.find(s => s.site === 'Unidentified');
+  const share = all && u ? (u.down + u.up) / all : 0;
+  document.getElementById('unk-hint').textContent = !all ? 'No website traffic seen yet.'
+    : share > 0.3 ? Math.round(share * 100) + '% of website traffic has no website name. This usually means the browser hides its DNS lookups (Chrome Secure DNS) or uses QUIC video traffic. Turn those two Chrome settings off for a clean demo and run "ipconfig /flushdns" before testing.'
+    : 'Most traffic has a website name (' + Math.round(share * 100) + '% unidentified).';
+  document.getElementById('unk').innerHTML = list.length ? list.map(x =>
+    `<tr><td>${esc(x.ip)}</td><td>${x.name === null ? (x.bytes > 50000 ? 'looking up...' : '-') : (x.name || 'no name found')}</td><td>${fmt(x.bytes)}</td></tr>`).join('')
+    : '<tr><td colspan="3">Nothing unidentified yet.</td></tr>';
+}
+setInterval(unkRefresh, 4000);
+unkRefresh();
+</script>

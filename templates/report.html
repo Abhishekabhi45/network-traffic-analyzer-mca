@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Network traffic report</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 860px; margin: 32px auto; padding: 0 20px; color: #1b1b1f; line-height: 1.5; }
+  h1 { margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 26px 0 8px; }
+  .muted { color: #5b6b79; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: #5b6b79; font-weight: 500; padding: 6px 8px; border-bottom: 1px solid #d5dde4; }
+  td { padding: 6px 8px; border-bottom: 1px solid #eef1f4; vertical-align: top; }
+  .kpis { display: flex; gap: 36px; flex-wrap: wrap; margin: 14px 0; }
+  .kpis b { font-size: 24px; display: block; }
+  .kpis span { font-size: 13px; color: #5b6b79; }
+  .sev-critical { color: #b3261e; font-weight: 600; }
+  .sev-warning { color: #b86e00; font-weight: 600; }
+  button { font: inherit; padding: 6px 14px; border: 1px solid #c5ced8; background: #fff; border-radius: 5px; cursor: pointer; }
+  @media print { .noprint { display: none; } }
+</style>
+</head>
+<body>
+<h1>Network traffic report</h1>
+<div class="muted">Last {{ minutes }} minute(s) &middot; generated {{ generated }}</div>
+<div class="noprint" style="margin: 12px 0;">
+  <button onclick="window.print()">Print or save as PDF</button>
+  &nbsp; Period: <a href="?minutes=15">15 min</a> &middot; <a href="?minutes=60">1 hour</a> &middot; <a href="?minutes=1440">24 hours</a>
+  &nbsp;&middot;&nbsp; <a href="/">Back to dashboard</a>
+</div>
+
+{% if not seconds %}
+<p>No traffic was recorded in this period. Run the analyzer for a while and open this page again.</p>
+{% else %}
+<h2>Summary</h2>
+<p>The analyzer recorded {{ seconds }} seconds of traffic in this period: {{ "%.1f"|format(total_mb) }} MB in {{ total_pkts }} packets.
+The busiest second ({{ peak_time }}) reached {{ "%.1f"|format(peak_kb) }} KB/s.
+{{ alerts|length }} alert(s) were raised{% if alert_counts %} ({% for k, v in alert_counts %}{{ v }} {{ k }}{{ ", " if not loop.last }}{% endfor %}){% endif %}.</p>
+<div class="kpis">
+  <div><b>{{ "%.1f"|format(total_mb) }} MB</b><span>total traffic</span></div>
+  <div><b>{{ total_pkts }}</b><span>packets</span></div>
+  <div><b>{{ "%.1f"|format(avg_kb) }} KB/s</b><span>average</span></div>
+  <div><b>{{ "%.1f"|format(peak_kb) }} KB/s</b><span>peak</span></div>
+</div>
+
+{% if chart %}
+<h2>Traffic over time</h2>
+<svg viewBox="0 0 720 160" width="100%" role="img" aria-label="Traffic in KB per second over the period">
+  <rect x="0" y="0" width="720" height="160" fill="#f6f8fb"/>
+  <polyline points="{{ chart.points }}" fill="none" stroke="#1f5fbf" stroke-width="1.6"/>
+</svg>
+<div class="muted" style="font-size: 13px;">{{ chart.start }} to {{ chart.end }} &middot; vertical scale: 0 to {{ "%.1f"|format(chart.vmax) }} KB/s</div>
+{% endif %}
+
+<h2>Traffic by protocol (packets)</h2>
+<table>
+  <tr><th>Protocol</th><th>Packets</th><th>Share</th></tr>
+  {% for name, n, pct in protos %}<tr><td>{{ name }}</td><td>{{ n }}</td><td>{{ "%.1f"|format(pct) }}%</td></tr>{% endfor %}
+</table>
+{% endif %}
+
+<h2>Alerts</h2>
+{% if alerts %}
+<table>
+  <tr><th>Time</th><th>Severity</th><th>What happened</th><th>Suggested action</th></tr>
+  {% for a in alerts %}<tr><td>{{ a.time }}</td><td class="sev-{{ a.severity }}">{{ a.severity }}</td><td>{{ a.message }}</td><td>{{ a.action }}</td></tr>{% endfor %}
+</table>
+{% else %}
+<p class="muted">No alerts in this period.</p>
+{% endif %}
+
+<h2>Devices seen since the analyzer started</h2>
+{% if devices %}
+<table>
+  <tr><th>Address</th><th>MAC</th><th>Sent</th><th>Received</th></tr>
+  {% for d in devices %}<tr><td>{{ d.ip }}</td><td>{{ d.mac }}</td><td>{{ d.sent }}</td><td>{{ d.recv }}</td></tr>{% endfor %}
+</table>
+{% else %}
+<p class="muted">No devices recorded yet.</p>
+{% endif %}
+
+<p class="muted" style="font-size: 13px; margin-top: 28px;">Only traffic that passes through the computer running the analyzer is visible. HTTPS content is not inspected, only metadata such as addresses, ports and sizes.</p>
+</body>
+</html>

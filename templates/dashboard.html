@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Network Traffic Analyzer</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 24px; color: #1b1b1f; max-width: 1100px; }
+  .kpis { display: flex; gap: 40px; margin: 12px 0 20px; }
+  .kpis b { font-size: 30px; display: block; }
+  .kpis span { color: #5b6b79; font-size: 14px; }
+  section { border: 1px solid #d5dde4; border-radius: 6px; padding: 14px 16px; margin-bottom: 18px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .line { height: 280px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 800px) { .two { grid-template-columns: 1fr; } }
+  .small { height: 250px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: #5b6b79; font-weight: 500; padding: 6px 8px; border-bottom: 1px solid #d5dde4; }
+  td { padding: 6px 8px; border-bottom: 1px solid #eef1f4; }
+  .note { color: #5b6b79; font-size: 13px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h1>Network Traffic Analyzer</h1>
+<div class="kpis">
+  <div><b id="pps">0</b><span>packets per second</span></div>
+  <div><b id="kbps">0</b><span>KB per second</span></div>
+  <div><b id="ndev">0</b><span>local devices seen</span></div>
+  <div><b id="drop">0</b><span>packets dropped</span></div>
+</div>
+
+<section>
+  <h2>Traffic over the last 2 minutes</h2>
+  <div class="line"><canvas id="line"></canvas></div>
+</section>
+
+<div class="two">
+  <section>
+    <h2>What kind of traffic (packets)</h2>
+    <div class="small"><canvas id="pie"></canvas></div>
+  </section>
+  <section>
+    <h2>Busiest local devices (data sent)</h2>
+    <div class="small"><canvas id="bar"></canvas></div>
+  </section>
+</div>
+
+<section>
+  <h2>Devices on the network</h2>
+  <table>
+    <thead><tr><th>Address</th><th>MAC</th><th>First seen</th><th>Last seen</th><th>Data sent</th></tr></thead>
+    <tbody id="devs"></tbody>
+  </table>
+  <div class="note">The MAC shown is the last network hop. Devices on other subnets may show the router's MAC.</div>
+</section>
+
+<script>
+const COLORS = ['#1f5fbf', '#2b8a9e', '#7a5ea8', '#b86e00', '#1e7a55', '#a34a68', '#6b7c8c', '#3d4f9f'];
+const fmt = n => n < 1024 ? n.toFixed(0) + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+const clock = t => new Date(t * 1000).toLocaleTimeString();
+const esc = s => String(s ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+const line = new Chart(document.getElementById('line'), {
+  type: 'line',
+  data: { labels: [], datasets: [{ label: 'KB per second', data: [], borderColor: '#1f5fbf',
+          backgroundColor: 'rgba(31,95,191,.12)', fill: true, pointRadius: 0, tension: 0.25 }] },
+  options: { maintainAspectRatio: false, animation: false,
+             scales: { y: { beginAtZero: true }, x: { ticks: { maxTicksLimit: 8, maxRotation: 0 } } } }
+});
+const pie = new Chart(document.getElementById('pie'), {
+  type: 'doughnut',
+  data: { labels: [], datasets: [{ data: [], backgroundColor: COLORS }] },
+  options: { maintainAspectRatio: false, animation: false, plugins: { legend: { position: 'right' } } }
+});
+const bar = new Chart(document.getElementById('bar'), {
+  type: 'bar',
+  data: { labels: [], datasets: [{ label: 'KB sent', data: [], backgroundColor: '#2b8a9e' }] },
+  options: { indexAxis: 'y', maintainAspectRatio: false, animation: false, plugins: { legend: { display: false } } }
+});
+
+async function refresh() {
+  const d = await (await fetch('/api/live')).json();
+  const s = d.series;
+  if (!s.length) return;
+  const last = s[s.length - 1];
+  document.getElementById('pps').textContent = last.pkts;
+  document.getElementById('kbps').textContent = (last.bytes / 1024).toFixed(1);
+  document.getElementById('ndev').textContent = d.devices.length;
+  document.getElementById('drop').textContent = d.dropped;
+
+  line.data.labels = s.map(x => clock(x.ts));
+  line.data.datasets[0].data = s.map(x => x.bytes / 1024);
+  line.update();
+
+  pie.data.labels = Object.keys(d.protos);
+  pie.data.datasets[0].data = Object.values(d.protos);
+  pie.update();
+
+  bar.data.labels = d.top.map(t => t.ip);
+  bar.data.datasets[0].data = d.top.map(t => t.bytes / 1024);
+  bar.update();
+
+  document.getElementById('devs').innerHTML = d.devices.map(v =>
+    `<tr><td>${esc(v.ip)}</td><td>${esc(v.mac)}</td><td>${clock(v.first)}</td><td>${clock(v.last)}</td><td>${fmt(v.bytes)}</td></tr>`).join('');
+}
+setInterval(refresh, 1000);
+refresh();
+</script>
+</body>
+</html>
